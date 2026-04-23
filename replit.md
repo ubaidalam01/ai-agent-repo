@@ -22,8 +22,16 @@ Cross-platform Flutter app (Android, iOS, Web) — AI chat agent.
 - `lib/main.dart` — entry, MaterialApp
 - `lib/screens/chat_screen.dart` — main chat UI
 - `lib/widgets/message_bubble.dart` — chat bubble component
-- `lib/services/agent_service.dart` — agent reply logic (mock)
-- `lib/models/message.dart` — Message model
+- `lib/services/agent_service.dart` — streaming agent client with cancellable StreamHandle
+- `lib/services/chat_history_service.dart` — multi-conversation persistence via shared_preferences (key: `conversations_v2`)
+- `lib/models/message.dart` — Message model (toJson/fromJson)
+- `lib/models/conversation.dart` — Conversation model (id, title, messages, updatedAt)
+
+## Chat history
+- Multiple persistent conversations stored locally per device (shared_preferences).
+- Drawer (hamburger menu) lists all conversations sorted by `updatedAt` desc, with rename/delete per item.
+- New-chat icon in app bar (and "+" in drawer) creates a fresh conversation.
+- Title auto-derived from the first user message (truncated to 40 chars).
 - `android/`, `ios/`, `web/` — platform projects (auto-generated)
 - `test/widget_test.dart` — basic widget tests
 
