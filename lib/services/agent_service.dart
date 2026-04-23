@@ -4,6 +4,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/message.dart';
 
+/// Handle returned by [AgentService.streamMessage] so callers can cancel.
+class StreamHandle {
+  final Stream<String> stream;
+  final void Function() cancel;
+  StreamHandle(this.stream, this.cancel);
+}
+
 class AgentService {
   static String get _baseUrl {
     if (kIsWeb) return '';
@@ -45,33 +52,51 @@ class AgentService {
     }
   }
 
-  /// Streams reply tokens from the backend as they are generated.
-  Stream<String> streamMessage(String input, {List<Message>? history}) async* {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) {
-      yield 'Please type a message.';
-      return;
-    }
-    final uri = Uri.parse('$_baseUrl/api/chat/stream');
+  /// Streams reply tokens from the backend. Returns a [StreamHandle] whose
+  /// [StreamHandle.cancel] aborts the in-flight HTTP request.
+  StreamHandle streamMessage(String input, {List<Message>? history}) {
+    final controller = StreamController<String>();
     final client = http.Client();
-    try {
-      final req = http.Request('POST', uri)
-        ..headers['Content-Type'] = 'application/json'
-        ..body = jsonEncode({'messages': _toPayload(trimmed, history)});
-      final res = await client.send(req);
-      if (res.statusCode != 200) {
-        final body = await res.stream.bytesToString();
-        yield 'Error ${res.statusCode}: $body';
-        return;
-      }
-      await for (final chunk
-          in res.stream.transform(const Utf8Decoder(allowMalformed: true))) {
-        if (chunk.isNotEmpty) yield chunk;
-      }
-    } catch (e) {
-      yield '\n[network error: $e]';
-    } finally {
+    var cancelled = false;
+
+    void cancel() {
+      if (cancelled) return;
+      cancelled = true;
       client.close();
     }
+
+    Future<void> run() async {
+      final trimmed = input.trim();
+      if (trimmed.isEmpty) {
+        controller.add('Please type a message.');
+        await controller.close();
+        return;
+      }
+      final uri = Uri.parse('$_baseUrl/api/chat/stream');
+      try {
+        final req = http.Request('POST', uri)
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode({'messages': _toPayload(trimmed, history)});
+        final res = await client.send(req);
+        if (res.statusCode != 200) {
+          final body = await res.stream.bytesToString();
+          if (!cancelled) controller.add('Error ${res.statusCode}: $body');
+        } else {
+          await for (final chunk in res.stream
+              .transform(const Utf8Decoder(allowMalformed: true))) {
+            if (cancelled) break;
+            if (chunk.isNotEmpty) controller.add(chunk);
+          }
+        }
+      } catch (e) {
+        if (!cancelled) controller.add('\n[network error: $e]');
+      } finally {
+        client.close();
+        await controller.close();
+      }
+    }
+
+    run();
+    return StreamHandle(controller.stream, cancel);
   }
 }

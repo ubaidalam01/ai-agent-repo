@@ -21,6 +21,7 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
   ];
   bool _sending = false;
+  StreamHandle? _activeStream;
 
   Future<void> _send() async {
     final text = _controller.text.trim();
@@ -36,9 +37,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final assistantMsg = Message(text: '', isUser: false);
     setState(() => _messages.add(assistantMsg));
 
+    final handle = _agent.streamMessage(text, history: history);
+    _activeStream = handle;
+
     final buffer = StringBuffer();
-    await for (final token
-        in _agent.streamMessage(text, history: history)) {
+    await for (final token in handle.stream) {
       if (!mounted) return;
       buffer.write(token);
       final idx = _messages.indexOf(assistantMsg);
@@ -60,15 +63,22 @@ class _ChatScreenState extends State<ChatScreen> {
       if (idx != -1) {
         setState(() {
           _messages[idx] = Message(
-            text: '(empty response)',
+            text: '(stopped)',
             isUser: false,
             timestamp: assistantMsg.timestamp,
           );
         });
       }
     }
-    setState(() => _sending = false);
+    setState(() {
+      _sending = false;
+      _activeStream = null;
+    });
     _scrollToBottom();
+  }
+
+  void _stop() {
+    _activeStream?.cancel();
   }
 
   void _scrollToBottom() {
@@ -85,6 +95,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _activeStream?.cancel();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -123,6 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     Expanded(
                       child: TextField(
                         controller: _controller,
+                        enabled: !_sending,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
                         decoration: const InputDecoration(
@@ -136,10 +148,23 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _sending ? null : _send,
-                      icon: const Icon(Icons.send),
-                    ),
+                    _sending
+                        ? IconButton.filled(
+                            onPressed: _stop,
+                            tooltip: 'Stop generating',
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.error,
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onError,
+                            ),
+                            icon: const Icon(Icons.stop),
+                          )
+                        : IconButton.filled(
+                            onPressed: _send,
+                            tooltip: 'Send',
+                            icon: const Icon(Icons.send),
+                          ),
                   ],
                 ),
               ),
