@@ -2,6 +2,7 @@ modules = ["python-3.11"]
 [agent]
 expertMode = true
 stack = "BEST_EFFORT_FALLBACK"
+integrations = ["python_openai_ai_integrations:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
@@ -27,7 +28,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash -c 'flutter build web --release && cd build/web && python3 -m http.server 5000 --bind 0.0.0.0'"
+args = "bash -c 'flutter build web --release && python3 server/server.py'"
 waitForPort = 5000
 
 [[ports]]
@@ -35,6 +36,7 @@ localPort = 5000
 externalPort = 80
 
 [deployment]
-deploymentTarget = "static"
-build = ["flutter", "build", "web", "--release"]
+deploymentTarget = "autoscale"
+build = ["bash", "-c", "flutter build web --release"]
 publicDir = "build/web"
+run = ["python3", "server/server.py"]

@@ -7,11 +7,16 @@ Cross-platform Flutter app (Android, iOS, Web) — AI chat agent.
 - Packages: http, provider, cupertino_icons
 
 ## Replit setup
-- Flutter SDK installed via Nix (`flutter` system dependency).
-- Python 3.11 installed to serve the built web bundle.
-- Workflow `Start application` runs:
-  `flutter build web --release && cd build/web && python3 -m http.server 5000 --bind 0.0.0.0`
-- Port 5000 (webview) — host 0.0.0.0.
+- Flutter SDK installed via Nix.
+- Python 3.11 + Flask + openai SDK for the backend.
+- Replit AI Integrations (OpenAI) is wired in — env vars `AI_INTEGRATIONS_OPENAI_BASE_URL` and `AI_INTEGRATIONS_OPENAI_API_KEY` are auto-provided.
+- Workflow `Start application`: `flutter build web --release && python3 server/server.py` on port 5000.
+- Deployment: autoscale, build = `flutter build web --release`, run = `python3 server/server.py`.
+
+## Backend
+- `server/server.py` — Flask app
+  - `POST /api/chat` — proxies to OpenAI gpt-5 via the AI integration
+  - `GET /*` — serves Flutter web assets from `build/web/`
 
 ## Project layout
 - `lib/main.dart` — entry, MaterialApp

@@ -31,7 +31,8 @@ class _ChatScreenState extends State<ChatScreen> {
       _controller.clear();
     });
     _scrollToBottom();
-    final reply = await _agent.sendMessage(text);
+    final history = _messages.sublist(0, _messages.length - 1);
+    final reply = await _agent.sendMessage(text, history: history);
     if (!mounted) return;
     setState(() {
       _messages.add(Message(text: reply, isUser: false));
