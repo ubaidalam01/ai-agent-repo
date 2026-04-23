@@ -37,6 +37,5 @@ externalPort = 80
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["bash", "-c", "flutter build web --release"]
-publicDir = "build/web"
+build = ["bash", "-c", "rm -rf .dart_tool build && flutter pub get && flutter build web --release"]
 run = ["python3", "server/server.py"]
