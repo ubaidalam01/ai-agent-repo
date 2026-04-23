@@ -32,12 +32,42 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     _scrollToBottom();
     final history = _messages.sublist(0, _messages.length - 1);
-    final reply = await _agent.sendMessage(text, history: history);
+
+    final assistantMsg = Message(text: '', isUser: false);
+    setState(() => _messages.add(assistantMsg));
+
+    final buffer = StringBuffer();
+    await for (final token
+        in _agent.streamMessage(text, history: history)) {
+      if (!mounted) return;
+      buffer.write(token);
+      final idx = _messages.indexOf(assistantMsg);
+      if (idx != -1) {
+        setState(() {
+          _messages[idx] = Message(
+            text: buffer.toString(),
+            isUser: false,
+            timestamp: assistantMsg.timestamp,
+          );
+        });
+        _scrollToBottom();
+      }
+    }
+
     if (!mounted) return;
-    setState(() {
-      _messages.add(Message(text: reply, isUser: false));
-      _sending = false;
-    });
+    if (buffer.isEmpty) {
+      final idx = _messages.indexOf(assistantMsg);
+      if (idx != -1) {
+        setState(() {
+          _messages[idx] = Message(
+            text: '(empty response)',
+            isUser: false,
+            timestamp: assistantMsg.timestamp,
+          );
+        });
+      }
+    }
+    setState(() => _sending = false);
     _scrollToBottom();
   }
 
